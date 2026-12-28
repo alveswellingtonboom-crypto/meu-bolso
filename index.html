@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Meu Bolso IA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+    .card { background-color: #131a2a; border: 1px solid #1e293b; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Cabeçalho -->
+  <header class="sticky top-0 z-30 bg-[#0b0f19]/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold text-emerald-400">Meu Bolso IA</h1>
+      <p class="text-[11px] text-slate-400">Salvo localmente no seu celular</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="abrirModal('modalConfig')" class="p-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium" title="Configurações">
+        ⚙️ Config
+      </button>
+      <button onclick="abrirModal('modalNova')" class="px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">
+        + Novo
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Abas de navegação mobile -->
+    <div class="flex gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+      <button onclick="trocarAba('resumo')" id="tab-resumo" class="flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-800 text-white">Resumo</button>
+      <button onclick="trocarAba('extrato')" id="tab-extrato" class="flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400">Extrato</button>
+      <button onclick="trocarAba('ia')" id="tab-ia" class="flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400">✨ IA</button>
+    </div>
+
+    <!-- ABA 1: RESUMO -->
+    <section id="aba-resumo" class="space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card rounded-2xl p-4 col-span-2">
+          <p class="text-xs text-slate-400">Saldo Atual</p>
+          <p id="saldoTotal" class="text-2xl font-bold mt-1 text-white">R$ 0,00</p>
+        </div>
+        <div class="card rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Ganhos</p>
+          <p id="totalGanhos" class="text-lg font-bold mt-1 text-emerald-400">R$ 0,00</p>
+        </div>
+        <div class="card rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Gastos</p>
+          <p id="totalGastos" class="text-lg font-bold mt-1 text-rose-400">R$ 0,00</p>
+        </div>
+      </div>
+
+      <div class="card rounded-2xl p-4">
+        <h2 class="text-sm font-semibold mb-3">Gastos por Categoria</h2>
+        <div class="h-56 flex items-center justify-center">
+          <canvas id="graficoCategorias"></canvas>
+        </div>
+      </div>
+
+      <div class="card rounded-2xl p-4">
+        <h2 class="text-sm font-semibold mb-3">Ganhos vs Gastos</h2>
+        <div class="h-48">
+          <canvas id="graficoComparativo"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: EXTRATO -->
+    <section id="aba-extrato" class="hidden space-y-3">
+      <div class="flex gap-2">
+        <input id="buscaInput" oninput="renderizarTudo()" type="text" placeholder="Buscar descrição ou categoria..." class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500">
+        <select id="filtroTipo" onchange="renderizarTudo()" class="bg-slate-900 border border-slate-800 rounded-xl px-2 py-2 text-xs text-white outline-none">
+          <option value="todos">Todos</option>
+          <option value="ganho">Ganhos</option>
+          <option value="gasto">Gastos</option>
+        </select>
+      </div>
+
+      <div class="flex justify-between items-center px-1">
+        <span id="contadorItens" class="text-xs text-slate-400">0 lançamentos</span>
+        <button onclick="limparTudo()" class="text-xs text-rose-400 hover:underline">Limpar tudo</button>
+      </div>
+
+      <div id="listaTransacoes" class="space-y-2"></div>
+    </section>
+
+    <!-- ABA 3: ASSISTENTE IA -->
+    <section id="aba-ia" class="hidden space-y-3">
+      <div class="card rounded-2xl p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-emerald-400">Assistente Financeiro</h2>
+          <p class="text-xs text-slate-400">Pergunte sobre seus ganhos, gastos ou peça dicas com base nos seus dados reais.</p>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="perguntaRapida('Onde estou gastando mais dinheiro?')" class="shrink-0 text-xs bg-slate-800 px-3 py-1.5 rounded-full text-slate-200">Onde gasto mais?</button>
+          <button onclick="perguntaRapida('Qual meu saldo e taxa de economia atual?')" class="shrink-0 text-xs bg-slate-800 px-3 py-1.5 rounded-full text-slate-200">Taxa de economia</button>
+          <button onclick="perguntaRapida('Me dê 3 dicas práticas para economizar com base nos meus lançamentos.')" class="shrink-0 text-xs bg-slate-800 px-3 py-1.5 rounded-full text-slate-200">Dicas para economizar</button>
+        </div>
+
+        <div id="chatBox" class="bg-slate-950 border border-slate-800 rounded-xl p-3 h-72 overflow-y-auto space-y-3 text-sm">
+          <div class="bg-slate-800/70 rounded-xl p-3 text-slate-200 text-xs">
+            Olá! Já estou lendo seus lançamentos locais. Para usar a IA de verdade, lembre-se de colar sua <b>Chave da API do Gemini</b> em <b>⚙️ Config</b> (ela fica salva só no seu celular).
+          </div>
+        </div>
+
+        <form onsubmit="enviarPerguntaIA(event)" class="flex gap-2">
+          <input id="inputIA" type="text" placeholder="Ex: Quanto gastei com alimentação?" class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500">
+          <button type="submit" id="btnEnviarIA" class="bg-emerald-500 text-slate-950 font-semibold px-4 rounded-xl text-sm">Enviar</button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: NOVO LANÇAMENTO -->
+  <div id="modalNova" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="card w-full max-w-md rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">Novo Lançamento</h3>
+        <button onclick="fecharModal('modalNova')" class="text-slate-400 text-xl leading-none">&times;</button>
+      </div>
+      <form onsubmit="adicionarTransacao(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="tipo" value="gasto" checked class="peer hidden">
+            <div class="text-center py-2 rounded-xl border border-slate-700 text-xs font-semibold peer-checked:bg-rose-500/20 peer-checked:border-rose-500 peer-checked:text-rose-400">Gasto</div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="tipo" value="ganho" class="peer hidden">
+            <div class="text-center py-2 rounded-xl border border-slate-700 text-xs font-semibold peer-checked:bg-emerald-500/20 peer-checked:border-emerald-500 peer-checked:text-emerald-400">Ganho</div>
+          </label>
+        </div>
+        <input id="novaDesc" required type="text" placeholder="Descrição (ex: Mercado, Salário)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="novaValor" required type="number" step="0.01" min="0.01" placeholder="Valor (R$)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
+          <input id="novaData" required type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
+        </div>
+        <input id="novaCat" required type="text" placeholder="Categoria (ex: Alimentação, Lazer)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
+        <button type="submit" class="w-full bg-emerald-500 text-slate-950 font-bold py-3 rounded-xl text-sm">Salvar Lançamento</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURAÇÕES E BACKUP -->
+  <div id="modalConfig" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="card w-full max-w-md rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">Configurações e Backup</h3>
+        <button onclick="fecharModal('modalConfig')" class="text-slate-400 text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-xs font-semibold text-slate-300">Chave da API do Gemini (fica salva só no celular)</label>
+        <input id="apiKeyInput" type="password" placeholder="Cole sua chave AIza..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm outline-none focus:border-emerald-500">
+        <button onclick="salvarApiKey()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2 rounded-xl text-xs">Salvar Chave</button>
+      </div>
+
+      <hr class="border-slate-800">
+
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-slate-300">Seus Dados</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportarBackup()" class="bg-slate-800 py-2.5 rounded-xl text-xs font-semibold text-emerald-400">Exportar Backup</button>
+          <label class="bg-slate-800 py-2.5 rounded-xl text-xs font-semibold text-sky-400 text-center cursor-pointer">
+            Importar Backup
+            <input type="file" accept=".json" onchange="importarBackup(event)" class="hidden">
+          </label>
+        </div>
+        <button onclick="restaurarExemplos()" class="w-full bg-slate-900 border border-slate-700 py-2 rounded-xl text-xs text-slate-400">Carregar dados de exemplo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'meu_bolso_ia_transacoes';
+    const API_KEY_STORAGE = 'meu_bolso_ia_gemini_key';
+
+    const exemplosIniciais = [
+      { id: 1, tipo: 'ganho', desc: 'Salário', valor: 4500, cat: 'Renda', data: '2026-12-05' },
+      { id: 2, tipo: 'gasto', desc: 'Supermercado', valor: 650, cat: 'Alimentação', data: '2026-12-10' },
+      { id: 3, tipo: 'gasto', desc: 'Aluguel', valor: 1400, cat: 'Moradia', data: '2026-12-08' },
+      { id: 4, tipo: 'gasto', desc: 'Uber / Transporte', valor: 180, cat: 'Transporte', data: '2026-12-15' },
+      { id: 5, tipo: 'ganho', desc: 'Freelance', valor: 800, cat: 'Renda Extra', data: '2026-12-20' }
+    ];
+
+    let transacoes = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!transacoes) {
+      transacoes = exemplosIniciais;
+      salvarLocal();
+    }
+
+    let chartCat = null;
+    let chartComp = null;
+
+    function salvarLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transacoes));
+    }
+
+    function formatarMoeda(v) {
+      return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function trocarAba(aba) {
+      ['resumo', 'extrato', 'ia'].forEach(id => {
+        document.getElementById('aba-' + id).classList.toggle('hidden', id !== aba);
+        const btn = document.getElementById('tab-' + id);
+        if (id === aba) {
+          btn.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-800 text-white';
+        } else {
+          btn.className = 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400';
+        }
+      });
+    }
+
+    function abrirModal(id) {
+      if (id === 'modalNova') {
+        document.getElementById('novaData').value = new Date().toISOString().split('T')[0];
+      }
+      if (id === 'modalConfig') {
+        document.getElementById('apiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
+      }
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function fecharModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function adicionarTransacao(e) {
+      e.preventDefault();
+      const tipo = document.querySelector('input[name="tipo"]:checked').value;
+      const nova = {
+        id: Date.now(),
+        tipo,
+        desc: document.getElementById('novaDesc').value.trim(),
+        valor: parseFloat(document.getElementById('novaValor').value),
+        cat: document.getElementById('novaCat').value.trim(),
+        data: document.getElementById('novaData').value
+      };
+      transacoes.unshift(nova);
+      salvarLocal();
+      e.target.reset();
+      fecharModal('modalNova');
+      renderizarTudo();
+    }
+
+    function excluirTransacao(id) {
+      if (!confirm('Apagar este lançamento?')) return;
+      transacoes = transacoes.filter(t => t.id !== id);
+      salvarLocal();
+      renderizarTudo();
+    }
+
+    function limparTudo() {
+      if (!confirm('Tem certeza que quer apagar TODOS os lançamentos?')) return;
+      transacoes = [];
+      salvarLocal();
+      renderizarTudo();
+    }
+
+    function restaurarExemplos() {
+      transacoes = [...exemplosIniciais];
+      salvarLocal();
+      fecharModal('modalConfig');
+      renderizarTudo();
+    }
+
+    function salvarApiKey() {
+      const k = document.getElementById('apiKeyInput').value.trim();
+      localStorage.setItem(API_KEY_STORAGE, k);
+      alert('Chave salva com sucesso neste celular!');
+      fecharModal('modalConfig');
+    }
+
+    function exportarBackup() {
+      const blob = new Blob([JSON.stringify(transacoes, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'meu-bolso-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importarBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const dados = JSON.parse(ev.target.result);
+          if (Array.isArray(dados)) {
+            transacoes = dados;
+            salvarLocal();
+            renderizarTudo();
+            alert('Backup importado com sucesso!');
+            fecharModal('modalConfig');
+          }
+        } catch {
+          alert('Arquivo inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderizarTudo() {
+      const ganhos = transacoes.filter(t => t.tipo === 'ganho').reduce((s, t) => s + t.valor, 0);
+      const gastos = transacoes.filter(t => t.tipo === 'gasto').reduce((s, t) => s + t.valor, 0);
+      const saldo = ganhos - gastos;
+
+      document.getElementById('saldoTotal').textContent = formatarMoeda(saldo);
+      document.getElementById('saldoTotal').className = 'text-2xl font-bold mt-1 ' + (saldo >= 0 ? 'text-white' : 'text-rose-400');
+      document.getElementById('totalGanhos').textContent = formatarMoeda(ganhos);
+      document.getElementById('totalGastos').textContent = formatarMoeda(gastos);
+
+      // Lista filtrada
+      const busca = document.getElementById('buscaInput').value.toLowerCase();
+      const filtro = document.getElementById('filtroTipo').value;
+      const filtradas = transacoes.filter(t => {
+        const matchTipo = filtro === 'todos' || t.tipo === filtro;
+        const matchBusca = t.desc.toLowerCase().includes(busca) || t.cat.toLowerCase().includes(busca);
+        return matchTipo && matchBusca;
+      });
+
+      document.getElementById('contadorItens').textContent = `${filtradas.length} lançamento(s)`;
+      const listaEl = document.getElementById('listaTransacoes');
+      listaEl.innerHTML = filtradas.length ? filtradas.map(t => `
+        <div class="card rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold truncate">${t.desc}</p>
+            <p class="text-[11px] text-slate-400">${t.cat} • ${t.data.split('-').reverse().join('/')}</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="text-sm font-bold ${t.tipo === 'ganho' ? 'text-emerald-400' : 'text-rose-400'}">
+              ${t.tipo === 'ganho' ? '+' : '-'} ${formatarMoeda(t.valor)}
+            </span>
+            <button onclick="excluirTransacao(${t.id})" class="text-slate-500 hover:text-rose-400 text-sm">🗑️</button>
+          </div>
+        </div>
+      `).join('') : '<p class="text-center text-xs text-slate-500 py-8">Nenhum lançamento encontrado.</p>';
+
+      // Gráfico de Categorias (Gastos)
+      const cats = {};
+      transacoes.filter(t => t.tipo === 'gasto').forEach(t => {
+        cats[t.cat] = (cats[t.cat] || 0) + t.valor;
+      });
+      if (chartCat) chartCat.destroy();
+      chartCat = new Chart(document.getElementById('graficoCategorias'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(cats),
+          datasets: [{
+            data: Object.values(cats),
+            backgroundColor: ['#f43f5e', '#f59e0b', '#38bdf8', '#a855f7', '#10b981', '#64748b'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+        }
+      });
+
+      // Gráfico Comparativo
+      if (chartComp) chartComp.destroy();
+      chartComp = new Chart(document.getElementById('graficoComparativo'), {
+        type: 'bar',
+        data: {
+          labels: ['Ganhos', 'Gastos'],
+          datasets: [{
+            data: [ganhos, gastos],
+            backgroundColor: ['#10b981', '#f43f5e'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            x: { ticks: { color: '#cbd5e1' }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function addMensagemChat(texto, origem) {
+      const box = document.getElementById('chatBox');
+      const div = document.createElement('div');
+      div.className = origem === 'user'
+        ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-100 rounded-xl p-3 text-xs ml-8'
+        : 'bg-slate-800/80 text-slate-200 rounded-xl p-3 text-xs mr-4 whitespace-pre-line';
+      div.textContent = texto;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function perguntaRapida(texto) {
+      document.getElementById('inputIA').value = texto;
+      enviarPerguntaIA(new Event('submit'));
+    }
+
+    async function enviarPerguntaIA(e) {
+      e.preventDefault();
+      const input = document.getElementById('inputIA');
+      const pergunta = input.value.trim();
+      if (!pergunta) return;
+
+      const apiKey = localStorage.getItem(API_KEY_STORAGE);
+      if (!apiKey) {
+        addMensagemChat('Antes de perguntar, toque em "⚙️ Config" lá no topo e cole sua chave da API do Gemini.', 'ia');
+        return;
+      }
+
+      addMensagemChat(pergunta, 'user');
+      input.value = '';
+      const btn = document.getElementById('btnEnviarIA');
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      const resumoDados = JSON.stringify(transacoes);
+      const prompt = `Você é um assistente financeiro pessoal direto e amigável. Analise os seguintes lançamentos do usuário em Reais (R$) e responda em português de forma clara e curta.\n\nDados: ${resumoDados}\n\nPergunta do usuário: ${pergunta}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const resposta = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Não consegui gerar a resposta. Verifique se sua chave da API está correta.';
+        addMensagemChat(resposta, 'ia');
+      } catch (err) {
+        addMensagemChat('Erro ao conectar com a IA. Verifique sua internet ou a chave da API.', 'ia');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enviar';
+      }
+    }
+
+    renderizarTudo();
+  </script>
+</body>
+</html>
